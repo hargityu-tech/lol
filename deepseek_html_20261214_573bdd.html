@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>Смена код-пароля</title>
+<style>
+    * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+        -webkit-tap-highlight-color: transparent;
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
+    }
+
+    html, body {
+        height: 100%;
+        background: #E5E5EA;
+        overflow: hidden;
+    }
+
+    /* Экран в стиле iOS (светлая тема) */
+    .ios-screen {
+        position: relative;
+        width: 100%;
+        max-width: 430px;
+        height: 100dvh;
+        max-height: 932px;
+        margin: 0 auto;
+        background: #F2F2F7;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        user-select: none;
+        padding-top: 10px;
+    }
+
+    /* Почти незаметная кнопка "С" в верхнем углу */
+    .saved-trigger {
+        position: absolute;
+        top: 14px;
+        right: 6px;
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        background: transparent;
+        border: none;
+        color: rgba(0, 0, 0, 0.12);
+        font-size: 10px;
+        font-weight: 500;
+        cursor: pointer;
+        z-index: 100;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: color 0.25s, background 0.25s;
+        padding: 0;
+    }
+    .saved-trigger:hover,
+    .saved-trigger:active {
+        color: rgba(0, 122, 255, 0.65);
+        background: rgba(0, 122, 255, 0.06);
+    }
+
+    /* Навигационная шапка */
+    .nav-bar {
+        position: relative;
+        height: 44px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+    .nav-title {
+        font-size: 17px;
+        font-weight: 600;
+        color: #000;
+        letter-spacing: -0.3px;
+    }
+    .nav-cancel {
+        position: absolute;
+        right: 16px;
+        background: none;
+        border: none;
+        color: #007AFF;
+        font-size: 17px;
+        font-weight: 400;
+        cursor: pointer;
+        padding: 4px 0;
+    }
+    .nav-cancel:active {
+        opacity: 0.5;
+    }
+
+    /* Основная область */
+    .content {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        position: relative;
+    }
+
+    .prompt-text {
+        margin-top: 150px;
+        font-size: 16px;
+        font-weight: 400;
+        color: #000;
+        text-align: center;
+    }
+
+    /* Кружочки */
+    .dots-container {
+        margin-top: 24px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 22px;
+        padding: 10px 20px;
+        cursor: pointer;
+    }
+    .dot {
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        border: 1.5px solid #1C1C1E;
+        background: transparent;
+        transition: background 0.15s, transform 0.15s, border-color 0.15s;
+    }
+    .dot.filled {
+        background: #1C1C1E;
+        transform: scale(1.02);
+    }
+
+    /* Ссылка "Параметры код-пароля" */
+    .passcode-options {
+        margin-top: 150px;
+        background: none;
+        border: none;
+        color: #007AFF;
+        font-size: 16px;
+        font-weight: 400;
+        cursor: pointer;
+        padding: 8px 16px;
+    }
+    .passcode-options:active {
+        opacity: 0.5;
+    }
+
+    /* Скрытый input для нативной клавиатуры iPhone */
+    #hiddenInput {
+        position: absolute;
+        opacity: 0;
+        pointer-events: none;
+        width: 1px;
+        height: 1px;
+        top: 50%;
+        left: 50%;
+    }
+
+    /* Полоска Home Bar */
+    .home-bar {
+        position: absolute;
+        bottom: 8px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 134px;
+        height: 5px;
+        background: #000;
+        border-radius: 100px;
+        z-index: 90;
+    }
+
+    /* iOS Загрузка (HUD) */
+    .loading-overlay {
+        position: absolute;
+        inset: 0;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        z-index: 80;
+        background: rgba(242, 242, 247, 0.45);
+        backdrop-filter: blur(2px);
+    }
+    .loading-overlay.show {
+        display: flex;
+    }
+    .ios-hud {
+        width: 120px;
+        padding: 18px 10px 14px;
+        background: rgba(242, 242, 247, 0.92);
+        backdrop-filter: blur(20px);
+        border-radius: 16px;
+        box-shadow: 0 8px 30px rgba(0, 0, 0, 0.12);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+    }
+    .ios-spinner {
+        width: 28px;
+        height: 28px;
+        position: relative;
+    }
+    .ios-spinner span {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 3px;
+        height: 8px;
+        margin-left: -1.5px;
+        margin-top: -14px;
+        border-radius: 2px;
+        background: #8E8E93;
+        transform-origin: 1.5px 14px;
+        animation: iosFade 0.8s linear infinite;
+    }
+    @keyframes iosFade {
+        0% { opacity: 1; }
+        100% { opacity: 0.15; }
+    }
+    .hud-text {
+        font-size: 12px;
+        color: #3C3C43;
+        font-weight: 500;
+    }
+
+    /* iOS Алерт с показом кода после загрузки */
+    .code-alert-backdrop {
+        position: absolute;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.22);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        z-index: 115;
+        padding: 20px;
+    }
+    .code-alert-backdrop.show {
+        display: flex;
+        animation: fadeIn 0.2s ease;
+    }
+    .ios-alert {
+        width: 270px;
+        background: rgba(242, 242, 247, 0.92);
+        backdrop-filter: blur(25px);
+        border-radius: 14px;
+        overflow: hidden;
+        box-shadow: 0 12px 40px rgba(0, 0, 0, 0.18);
+        display: flex;
+        flex-direction: column;
+        text-align: center;
+        animation: alertPop 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.05);
+    }
+    @keyframes alertPop {
+        from { transform: scale(0.92); opacity: 0; }
+        to { transform: scale(1); opacity: 1; }
+    }
+    .alert-body {
+        padding: 19px 16px 17px;
+    }
+    .alert-title {
+        font-size: 17px;
+        font-weight: 600;
+        color: #000;
+        letter-spacing: -0.3px;
+    }
+    .alert-subtitle {
+        font-size: 13px;
+        color: #3C3C43;
+        margin-top: 4px;
+    }
+    .alert-code {
+        margin-top: 14px;
+        font-size: 30px;
+        font-weight: 600;
+        color: #000;
+        letter-spacing: 6px;
+        padding-left: 6px;
+        font-variant-numeric: tabular-nums;
+    }
+    .alert-divider {
+        height: 0.5px;
+        background: rgba(60, 60, 67, 0.29);
+    }
+    .alert-ok-btn {
+        height: 44px;
+        width: 100%;
+        background: transparent;
+        border: none;
+        color: #007AFF;
+        font-size: 17px;
+        font-weight: 600;
+        cursor: pointer;
+    }
+    .alert-ok-btn:active {
+        background: rgba(0, 0, 0, 0.05);
+    }
+
+    /* Action Sheet ("Параметры код-пароля") */
+    .sheet-backdrop {
+        position: absolute;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.25);
+        display: none;
+        z-index: 110;
+        justify-content: flex-end;
+        flex-direction: column;
+        padding: 0 8px 28px 8px;
+    }
+    .sheet-backdrop.show {
+        display: flex;
+        animation: fadeIn 0.2s ease;
+    }
+    .action-sheet {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        animation: slideUp 0.25s cubic-bezier(0.2, 0.9, 0.3, 1);
+    }
+    .sheet-group {
+        background: rgba(242, 242, 247, 0.92);
+        backdrop-filter: blur(25px);
+        border-radius: 14px;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+    }
+    .sheet-btn {
+        height: 57px;
+        width: 100%;
+        background: transparent;
+        border: none;
+        color: #007AFF;
+        font-size: 17px;
+        font-weight: 400;
+        cursor: pointer;
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0 16px;
+    }
+    .sheet-btn:active {
+        background: rgba(0, 0, 0, 0.06);
+    }
+    .sheet-btn:not(:last-child)::after {
+        content: '';
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        height: 0.5px;
+        background: rgba(60, 60, 67, 0.29);
+    }
+    .sheet-cancel-group {
+        background: #FFFFFF;
+        border-radius: 14px;
+        overflow: hidden;
+    }
+    .sheet-cancel-group .sheet-btn {
+        font-weight: 600;
+    }
+
+    @keyframes fadeIn {
+        from { opacity: 0; }
+        to { opacity: 1; }
+    }
+    @keyframes slideUp {
+        from { transform: translateY(40px); opacity: 0; }
+        to { transform: translateY(0); opacity: 1; }
+    }
+
+    /* Экран сохранённых кодов */
+    .saved-screen {
+        position: absolute;
+        inset: 0;
+        background: #F2F2F7;
+        z-index: 120;
+        display: none;
+        flex-direction: column;
+        padding-top: 10px;
+    }
+    .saved-screen.show {
+        display: flex;
+        animation: slideInRight 0.25s ease;
+    }
+    @keyframes slideInRight {
+        from { transform: translateX(30px); opacity: 0; }
+        to { transform: translateX(0); opacity: 1; }
+    }
+    .saved-nav {
+        position: relative;
+        height: 44px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+    .saved-done {
+        position: absolute;
+        right: 16px;
+        background: none;
+        border: none;
+        color: #007AFF;
+        font-size: 17px;
+        font-weight: 600;
+        cursor: pointer;
+    }
+    .saved-body {
+        flex: 1;
+        overflow-y: auto;
+        padding: 16px;
+    }
+    .saved-card {
+        background: #FFFFFF;
+        border-radius: 12px;
+        overflow: hidden;
+    }
+    .saved-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 14px 16px;
+        position: relative;
+    }
+    .saved-row:not(:last-child)::after {
+        content: '';
+        position: absolute;
+        bottom: 0;
+        left: 16px;
+        right: 0;
+        height: 0.5px;
+        background: rgba(60, 60, 67, 0.29);
+    }
+    .saved-code {
+        font-size: 18px;
+        font-weight: 500;
+        color: #000;
+        letter-spacing: 2px;
+    }
+    .saved-time {
+        font-size: 13px;
+        color: #8E8E93;
+    }
+    .saved-empty {
+        text-align: center;
+        color: #8E8E93;
+        font-size: 15px;
+        margin-top: 80px;
+    }
+
+    /* Экранная цифровая клавиатура для ПК */
+    .pc-keypad {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: #D1D4DA;
+        padding: 8px 6px 24px;
+        display: none;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 7px;
+        z-index: 70;
+        animation: slideUp 0.22s ease;
+    }
+    .pc-keypad.show {
+        display: grid;
+    }
+    .pc-keypad .key {
+        height: 48px;
+        border-radius: 6px;
+        background: #FFFFFF;
+        border: none;
+        box-shadow: 0 1px 0 rgba(0, 0, 0, 0.3);
+        font-size: 24px;
+        font-weight: 400;
+        color: #000;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .pc-keypad .key:active {
+        background: #B8BCC4;
+    }
+    .pc-keypad .key.action {
+        background: #ABB0B8;
+        font-size: 18px;
+    }
+    .pc-keypad .key.empty {
+        background: transparent;
+        box-shadow: none;
+        pointer-events: none;
+    }
+
+    @media (pointer: coarse) {
+        .pc-keypad {
+            display: none !important;
+        }
+    }
+</style>
+</head>
+<body>
+
+<div class="ios-screen" id="screen">
+
+    <!-- Почти незаметная кнопка С в углу -->
+    <button class="saved-trigger" id="savedBtn" aria-label="Сохраненные">С</button>
+
+    <!-- Навигационная шапка -->
+    <div class="nav-bar">
+        <div class="nav-title">Смена код-пароля</div>
+        <button class="nav-cancel" id="cancelBtn">Отменить</button>
+    </div>
+
+    <!-- Контент -->
+    <div class="content">
+        <div class="prompt-text" id="promptText">Введите новый код-пароль</div>
+
+        <div class="dots-container" id="dotsContainer">
+            <div class="dot"></div>
+            <div class="dot"></div>
+            <div class="dot"></div>
+            <div class="dot"></div>
+            <div class="dot"></div>
+            <div class="dot"></div>
+        </div>
+
+        <button class="passcode-options" id="optionsBtn">Параметры код-пароля</button>
+
+        <input type="tel" id="hiddenInput" inputmode="numeric" maxlength="6" autocomplete="off">
+    </div>
+
+    <!-- Экранная клавиатура для ПК -->
+    <div class="pc-keypad" id="pcKeypad"></div>
+
+    <div class="home-bar"></div>
+
+    <!-- Загрузка (5 секунд) -->
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="ios-hud">
+            <div class="ios-spinner" id="spinner"></div>
+            <div class="hud-text">Загрузка…</div>
+        </div>
+    </div>
+
+    <!-- Алерт с показом кода после загрузки -->
+    <div class="code-alert-backdrop" id="codeAlertBackdrop">
+        <div class="ios-alert">
+            <div class="alert-body">
+                <div class="alert-title">Код-пароль</div>
+                <div class="alert-subtitle">Введённый код</div>
+                <div class="alert-code" id="alertCodeDisplay">000000</div>
+            </div>
+            <div class="alert-divider"></div>
+            <button class="alert-ok-btn" id="alertOkBtn">ОК</button>
+        </div>
+    </div>
+
+    <!-- Action Sheet -->
+    <div class="sheet-backdrop" id="sheetBackdrop">
+        <div class="action-sheet">
+            <div class="sheet-group">
+                <button class="sheet-btn" data-mode="alphanum">Произвольный код (буквы + цифры)</button>
+                <button class="sheet-btn" data-mode="6">Произвольный код (цифры)</button>
+                <button class="sheet-btn" data-mode="4">Код из 4 цифр</button>
+            </div>
+            <div class="sheet-cancel-group">
+                <button class="sheet-btn" id="sheetCancel">Отменить</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Экран сохранённых кодов -->
+    <div class="saved-screen" id="savedScreen">
+        <div class="saved-nav">
+            <div class="nav-title">Сохранённые коды</div>
+            <button class="saved-done" id="savedDone">Готово</button>
+        </div>
+        <div class="saved-body" id="savedBody"></div>
+    </div>
+
+</div>
+
+<script>
+    const savedBtn = document.getElementById('savedBtn');
+    const cancelBtn = document.getElementById('cancelBtn');
+    const optionsBtn = document.getElementById('optionsBtn');
+    const dotsContainer = document.getElementById('dotsContainer');
+    const hiddenInput = document.getElementById('hiddenInput');
+    const loadingOverlay = document.getElementById('loadingOverlay');
+    const spinner = document.getElementById('spinner');
+    const sheetBackdrop = document.getElementById('sheetBackdrop');
+    const sheetCancel = document.getElementById('sheetCancel');
+    const savedScreen = document.getElementById('savedScreen');
+    const savedBody = document.getElementById('savedBody');
+    const savedDone = document.getElementById('savedDone');
+    const pcKeypad = document.getElementById('pcKeypad');
+    const codeAlertBackdrop = document.getElementById('codeAlertBackdrop');
+    const alertCodeDisplay = document.getElementById('alertCodeDisplay');
+    const alertOkBtn = document.getElementById('alertOkBtn');
+
+    let maxDigits = 6;
+    let code = '';
+    let isLoading = false;
+    let pendingCode = '';
+
+    // Лучи спиннера
+    for (let i = 0; i < 8; i++) {
+        const bar = document.createElement('span');
+        bar.style.transform = `rotate(${i * 45}deg)`;
+        bar.style.animationDelay = `${i * 0.1}s`;
+        spinner.appendChild(bar);
+    }
+
+    function renderDots() {
+        dotsContainer.innerHTML = '';
+        for (let i = 0; i < maxDigits; i++) {
+            const d = document.createElement('div');
+            d.className = 'dot' + (i < code.length ? ' filled' : '');
+            dotsContainer.appendChild(d);
+        }
+    }
+
+    function updateDots() {
+        const dots = dotsContainer.querySelectorAll('.dot');
+        dots.forEach((d, i) => {
+            d.classList.toggle('filled', i < code.length);
+        });
+    }
+
+    function addDigit(digit) {
+        if (isLoading) return;
+        if (code.length >= maxDigits) return;
+        code += digit;
+        updateDots();
+        if (code.length === maxDigits) {
+            startLoading();
+        }
+    }
+
+    function backspace() {
+        if (isLoading) return;
+        if (!code.length) return;
+        code = code.slice(0, -1);
+        updateDots();
+    }
+
+    // Загрузка 5 секунд -> показ кода
+    function startLoading() {
+        isLoading = true;
+        pendingCode = code;
+
+        hiddenInput.blur();
+        pcKeypad.classList.remove('show');
+        loadingOverlay.classList.add('show');
+
+        setTimeout(() => {
+            loadingOverlay.classList.remove('show');
+
+            // Показываем код в iOS-алерте
+            alertCodeDisplay.textContent = pendingCode;
+            codeAlertBackdrop.classList.add('show');
+        }, 5000);
+    }
+
+    // По нажатию ОК: сохраняем и сбрасываем ввод
+    alertOkBtn.addEventListener('click', () => {
+        codeAlertBackdrop.classList.remove('show');
+
+        if (pendingCode) {
+            saveCode(pendingCode);
+            pendingCode = '';
+        }
+
+        code = '';
+        updateDots();
+        isLoading = false;
+    });
+
+    function saveCode(val) {
+        const list = JSON.parse(localStorage.getItem('iosSavedCodes') || '[]');
+        const now = new Date();
+        const time = now.toLocaleString('ru-RU', {
+            day: '2-digit',
+            month: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit'
+        });
+        list.unshift({ code: val, time });
+        localStorage.setItem('iosSavedCodes', JSON.stringify(list));
+    }
+
+    function renderSaved() {
+        const list = JSON.parse(localStorage.getItem('iosSavedCodes') || '[]');
+        savedBody.innerHTML = '';
+
+        if (!list.length) {
+            savedBody.innerHTML = '<div class="saved-empty">Сохранённых кодов нет</div>';
+            return;
+        }
+
+        const card = document.createElement('div');
+        card.className = 'saved-card';
+
+        list.forEach(item => {
+            const row = document.createElement('div');
+            row.className = 'saved-row';
+            row.innerHTML = `
+                <span class="saved-code">${item.code}</span>
+                <span class="saved-time">${item.time}</span>
+            `;
+            card.appendChild(row);
+        });
+
+        savedBody.appendChild(card);
+    }
+
+    savedBtn.addEventListener('click', () => {
+        renderSaved();
+        savedScreen.classList.add('show');
+    });
+
+    savedDone.addEventListener('click', () => {
+        savedScreen.classList.remove('show');
+    });
+
+    cancelBtn.addEventListener('click', () => {
+        if (isLoading) return;
+        code = '';
+        updateDots();
+        hiddenInput.blur();
+        pcKeypad.classList.remove('show');
+    });
+
+    dotsContainer.addEventListener('click', () => {
+        if (isLoading) return;
+        if (window.matchMedia('(pointer: coarse)').matches) {
+            hiddenInput.focus();
+        } else {
+            pcKeypad.classList.toggle('show');
+        }
+    });
+
+    hiddenInput.addEventListener('input', (e) => {
+        const val = e.target.value.replace(/\D/g, '');
+        e.target.value = '';
+        if (!val) return;
+        for (const ch of val) {
+            if (code.length < maxDigits) {
+                addDigit(ch);
+            }
+        }
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (codeAlertBackdrop.classList.contains('show')) {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                alertOkBtn.click();
+            }
+            return;
+        }
+        if (savedScreen.classList.contains('show') || sheetBackdrop.classList.contains('show')) return;
+        if (isLoading) return;
+
+        if (/^[0-9]$/.test(e.key)) {
+            e.preventDefault();
+            addDigit(e.key);
+        } else if (e.key === 'Backspace') {
+            e.preventDefault();
+            backspace();
+        }
+    });
+
+    const keyLayout = ['1','2','3','4','5','6','7','8','9','','0','⌫'];
+    keyLayout.forEach(k => {
+        const btn = document.createElement('button');
+        btn.className = 'key';
+        if (k === '') btn.classList.add('empty');
+        if (k === '⌫') btn.classList.add('action');
+        btn.textContent = k;
+        btn.addEventListener('click', () => {
+            if (k === '⌫') backspace();
+            else if (k !== '') addDigit(k);
+        });
+        pcKeypad.appendChild(btn);
+    });
+
+    optionsBtn.addEventListener('click', () => {
+        if (isLoading) return;
+        hiddenInput.blur();
+        pcKeypad.classList.remove('show');
+        sheetBackdrop.classList.add('show');
+    });
+
+    sheetBackdrop.addEventListener('click', (e) => {
+        if (e.target === sheetBackdrop) {
+            sheetBackdrop.classList.remove('show');
+        }
+    });
+    sheetCancel.addEventListener('click', () => {
+        sheetBackdrop.classList.remove('show');
+    });
+
+    sheetBackdrop.querySelectorAll('.sheet-btn[data-mode]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const mode = btn.dataset.mode;
+            maxDigits = (mode === '4') ? 4 : 6;
+            code = '';
+            renderDots();
+            sheetBackdrop.classList.remove('show');
+        });
+    });
+
+    renderDots();
+</script>
+</body>
+</html>
